@@ -1,0 +1,143 @@
+{
+  "_note": "页眉左上作者图标预置素材。id 即 mark.py 的 --harness 参数。识别分四层：① process：进程树里最近的已知 harness（匹配可执行文件或解释器脚本路径）；② call_env：每次工具调用才注入的环境变量（沙箱禁用 ps 时最可靠，例如 Codex seatbelt）；③ path：PATH 最前面的 harness 目录（harness 会把自己放在 PATH 最前）；④ env：会话级环境变量（会被嵌套启动的子 harness 继承，只作兜底）。",
+  "marks": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "file": "claude-code.png",
+      "aliases": [
+        "claude",
+        "claudecode",
+        "cc"
+      ],
+      "process": [
+        "claude-code",
+        "/claude$",
+        "claude/versions/",
+        "^claude$"
+      ],
+      "env": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_ENTRYPOINT"
+      ],
+      "source": "https://claude.ai/apple-touch-icon.png（官方站点图标，缩放到 96px）",
+      "call_env": [],
+      "path": [
+        "@anthropic-ai/claude-code",
+        "claude/versions/"
+      ]
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "file": "codex.png",
+      "aliases": [
+        "openai-codex",
+        "codex-cli"
+      ],
+      "process": [
+        "/codex$",
+        "^codex$",
+        "@openai/codex",
+        "codex\\.app",
+        "com\\.openai\\.codex"
+      ],
+      "env": [
+        "CODEX_SANDBOX",
+        "CODEX_SANDBOX_NETWORK_DISABLED",
+        "CODEX_THREAD_ID"
+      ],
+      "source": "本机 Codex 桌面版（bundle id com.openai.codex）app.icns，裁去 macOS 图标留白后缩放到 96px",
+      "call_env": [
+        "CODEX_TOOL_CALL_ID"
+      ],
+      "path": [
+        "@openai/codex"
+      ]
+    },
+    {
+      "id": "omp",
+      "name": "OMP",
+      "file": "omp.png",
+      "aliases": [
+        "oh-my-pi",
+        "lcp",
+        "pi",
+        "tern"
+      ],
+      "process": [
+        "/omp$",
+        "^omp$",
+        "/lcp$",
+        "lcp/versions/",
+        "oh-my-pi",
+        "pi-coding-agent",
+        "launcher/src/main\\.ts",
+        "tern/omp/"
+      ],
+      "env": [
+        "OMP_BASH_SESSION",
+        "OMPCODE",
+        "PI_SESSION_ID"
+      ],
+      "source": "@oh-my-pi/omp-stats 包内 favicon.ico（64px，放大到 96px）",
+      "call_env": [
+        "PI_TOOL_CALL_ID",
+        "OMP_BASH_SESSION"
+      ],
+      "path": [
+        "lcp/versions/",
+        "tern/omp/",
+        "oh-my-pi"
+      ]
+    },
+    {
+      "id": "agy",
+      "name": "Antigravity",
+      "file": "agy.png",
+      "aliases": [
+        "antigravity",
+        "google-antigravity"
+      ],
+      "process": [
+        "/agy$",
+        "^agy$",
+        "antigravity"
+      ],
+      "env": [
+        "ANTIGRAVITY_AGENT",
+        "AGY_SESSION"
+      ],
+      "source": "本机 Antigravity.app icon.icns，裁去 macOS 图标留白后缩放到 96px",
+      "call_env": [],
+      "path": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "file": "grok.png",
+      "aliases": [
+        "grok-bot",
+        "grok-cli",
+        "xai"
+      ],
+      "process": [
+        "\\.grok/bin/",
+        "/grok$",
+        "^grok$",
+        "grok bot\\.app"
+      ],
+      "env": [
+        "GROK_SESSION_ID",
+        "GROK_AGENT"
+      ],
+      "source": "本机 Grok Bot.app icon.icns，裁去 macOS 图标留白后缩放到 96px",
+      "call_env": [],
+      "path": [
+        "\\.grok/bin"
+      ]
+    }
+  ]
+}

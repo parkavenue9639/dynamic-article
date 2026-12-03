@@ -1,0 +1,8 @@
+# 第三方对照素材：本机可放，不进仓库（来源与获取方式见 references/reference-assets.md）
+assets/reference/
+
+# 本地产物
+_check/
+__pycache__/
+*.pyc
+.DS_Store
