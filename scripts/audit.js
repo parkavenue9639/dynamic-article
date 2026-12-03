@@ -17,6 +17,8 @@ function __auditRun() {
     if (typeof window.seek !== "function") E("缺少 window.seek(t)：动效无法确定性定位");
     const TL = window.TIMELINE;
     if (!TL || !Array.isArray(TL.steps)) E("缺少 window.TIMELINE.steps（讲解步）");
+    const style = (page.dataset.style || "preprint").toLowerCase();
+    out.info.style = style;
 
     // 去掉缩放，按页面坐标测量
     const prevT = page.style.transform;
@@ -34,7 +36,7 @@ function __auditRun() {
     // 1. 越界：内容超出纸面（竖排出处除外）
     const cs = getComputedStyle(page);
     const pad = { l: parseFloat(cs.paddingLeft), r: parseFloat(cs.paddingRight), t: parseFloat(cs.paddingTop), b: parseFloat(cs.paddingBottom) };
-    const blocks = page.querySelectorAll("header, h1, p, section, table, .fig-panel, .algo, footer, .col, .figs-row, .abs-row, .body");
+    const blocks = page.querySelectorAll("header, h1, p, section, table, .fig-panel, .algo, .code-block, .term-block, .callout, .metric-card, footer, .col, .figs-row, .abs-row, .abs-split, .body, .band");
     let overflowCount = 0;
     blocks.forEach((el) => {
       if (el.closest(".margin-note")) return;
@@ -45,29 +47,54 @@ function __auditRun() {
       }
     });
     // 栏内溢出
-    page.querySelectorAll(".col").forEach((col, i) => {
+    page.querySelectorAll(".col, .cols-2 > *, .cols-asym > *, .body > *").forEach((col, i) => {
       if (col.scrollHeight > col.clientHeight + 2) E(`第 ${i + 1} 栏内容溢出 ${col.scrollHeight - col.clientHeight}px（正文太长或图太高）`);
     });
     const footer = page.querySelector("footer");
     if (footer) {
       const fr = rel(footer.getBoundingClientRect());
       if (fr.b > 1440 - pad.b + 1.5) E(`页脚被挤出纸面（底边 ${fr.b.toFixed(0)}px）`);
+      let footerOverlapCount = 0;
+      blocks.forEach((el) => {
+        if (el === footer || el.closest("footer") || el.closest(".margin-note") || el.contains(footer)) return;
+        const r = rel(el.getBoundingClientRect());
+        if (r.w === 0 && r.h === 0) return;
+        const ox = Math.min(r.r, fr.r) - Math.max(r.l, fr.l);
+        if (ox > 4 && r.b > fr.t + 1.5 && r.t < fr.b - 1.5) {
+          if (footerOverlapCount++ < 5) E(`内容与页脚重叠：${label(el)} 底边 ${r.b.toFixed(0)}px 侵入页脚顶边 ${fr.t.toFixed(0)}px`);
+        }
+      });
     } else W("没有页脚");
 
-    // 2. 留白：栏内子元素之间或栏底的大块空白
+    // 2. 留白与页面均衡：栏内间距 + 页面整体底部空洞
+    const colGapLimit = style === "preprint" ? 36 : 60;
     page.querySelectorAll(".col").forEach((col, ci) => {
       const kids = [...col.children].filter((k) => k.offsetHeight > 0);
       const cr = rel(col.getBoundingClientRect());
       let prev = cr.t;
       kids.forEach((k) => {
         const r = rel(k.getBoundingClientRect());
-        if (r.t - prev > 26) W(`第 ${ci + 1} 栏 ${label(k)} 上方空白 ${Math.round(r.t - prev)}px（原片栏内几乎没有大空白）`);
+        if (r.t - prev > colGapLimit) W(`第 ${ci + 1} 栏 ${label(k)} 上方空白 ${Math.round(r.t - prev)}px`);
         prev = Math.max(prev, r.b);
       });
       const tail = cr.b - prev;
-      if (tail > 26) W(`第 ${ci + 1} 栏底部空白 ${Math.round(tail)}px：补正文或放大末尾图，让两栏同时到底`);
+      if (tail > colGapLimit) W(`第 ${ci + 1} 栏底部空白 ${Math.round(tail)}px：可补细节或调整区段比例`);
       out.info[`col${ci + 1}_bottom_gap`] = Math.round(tail);
     });
+    const flowKids = [...page.children].filter((k) => !k.classList.contains("margin-note") && k.tagName !== "FOOTER" && k.offsetHeight > 0);
+    if (flowKids.length) {
+      let maxB = pad.t;
+      flowKids.forEach((k) => {
+        const inner = k.classList.contains("band-grow") ? [...k.children] : [k];
+        inner.forEach((c) => {
+          if (c.offsetHeight > 0) maxB = Math.max(maxB, rel(c.getBoundingClientRect()).b);
+        });
+      });
+      const endY = footer ? rel(footer.getBoundingClientRect()).t : 1440 - pad.b;
+      const pageGap = Math.round(endY - maxB);
+      out.info.page_bottom_gap = pageGap;
+      if (pageGap > 140) W(`页面底部空洞 ${pageGap}px：可扩充主图 viewBox、补充实证细节或调整区段比例`);
+    }
 
     // 3. SVG 文本：超出 viewBox / 相互重叠
     const svgs = page.querySelectorAll("svg");
@@ -141,16 +168,17 @@ function __auditRun() {
         if (td || ad) trans++;
       });
       if (trans) E(`${trans} 个动效元素带 CSS transition/animation：截图会落在过渡中途，状态应由 seek(t) 直接算出`);
-      if (anim.length < 12) W(`动效元素只有 ${anim.length} 个：原片是多路并行局部动效`);
+      const minAnim = style === "preprint" ? 10 : 6;
+      if (anim.length < minAnim) W(`动效元素只有 ${anim.length} 个：动态文章应有多路并行局部动效`);
 
-      // 讲解步：每步都要同时点亮正文和图
-      const isFig = (el) => !!el.closest("svg");
+      // 讲解步：每步都要同时点亮正文和视觉载体（SVG 或带 data-visual 的代码/日志/指标/表格）
+      const isFig = (el) => !!(el.closest("svg") || el.hasAttribute("data-visual") || el.closest("[data-visual], .algo, .code-block, .term-block, .metric-card"));
       TL.steps.forEach((s) => {
         const ts = anim.filter((el) => el.dataset.step && el.dataset.step.trim().split(/[\s,]+/).map(Number).includes(s.id));
         const nText = ts.filter((el) => !isFig(el)).length, nFig = ts.filter(isFig).length;
         if (!ts.length) E(`讲解步 ${s.id}（${s.label || ""}）没有任何 data-step 目标`);
-        else if (!nText) W(`讲解步 ${s.id}（${s.label || ""}）没有正文目标：正文与图应同时亮`);
-        else if (!nFig) W(`讲解步 ${s.id}（${s.label || ""}）没有图目标：正文与图应同时亮`);
+        else if (!nText) W(`讲解步 ${s.id}（${s.label || ""}）没有正文目标：正文与图/视觉载体应同时亮`);
+        else if (!nFig) W(`讲解步 ${s.id}（${s.label || ""}）没有视觉目标：正文与图/视觉载体应同时亮`);
       });
       const steps = [...TL.steps].sort((a, b) => a.from - b.from);
       for (let i = 1; i < steps.length; i++) if (steps[i].from < steps[i - 1].to - 0.01) W(`讲解步 ${steps[i - 1].id} 与 ${steps[i].id} 时间重叠`);
@@ -189,7 +217,7 @@ function __auditRun() {
 
       // 首帧可读：t=0 图里不能大面积透明 / 柱子为零高
       window.seek(0);
-      const figAnim = anim.filter(isFig).filter((el) => !el.dataset.ride && !el.classList.contains("hl-on"));
+      const figAnim = anim.filter((el) => !!el.closest("svg")).filter((el) => !el.dataset.ride && !el.classList.contains("hl-on"));
       const faint = figAnim.filter((el) => parseFloat(getComputedStyle(el).opacity) < 0.35).length;
       if (figAnim.length && faint / figAnim.length > 0.4) W(`t=0 时 ${faint}/${figAnim.length} 个图元近乎透明：起始帧就应看得懂`);
       const zeroBars = [...page.querySelectorAll("svg rect")].filter((r) => r.getAttribute("height") === "0" || parseFloat(r.getAttribute("height")) < 0.5).length;
@@ -216,21 +244,41 @@ function __auditRun() {
       if (img && !/^data:/.test(img.getAttribute("src") || "")) E("作者图标不是内嵌 data URI");
     }
 
-    // 7. 字体：正文应为宋体系
-    const p = page.querySelector(".abstract p, .col p");
+    // 7. 字体与可读性：preprint 检查宋体，其他风格仅检查合理字号范围
+    const p = page.querySelector(".abstract p, .lead-center p, .lead-2col p, .col p, .band p") || page.querySelector("p:not(.subtitle):not(.byline):not(.caption)");
     if (p) {
       const fam = getComputedStyle(p).fontFamily;
       out.info.body_font = fam.split(",")[0];
-      if (!/serif|Song|宋|Ming|Serif/i.test(fam) || /^\s*"?(PingFang|Noto Sans|Source Han Sans|Microsoft YaHei|Hiragino Sans)/i.test(fam)) W(`正文字体是「${fam.split(",")[0]}」：原片正文是宋体（衬线）`);
+      if (style === "preprint" && (!/serif|Song|宋|Ming|Serif/i.test(fam) || /^\s*"?(PingFang|Noto Sans|Source Han Sans|Microsoft YaHei|Hiragino Sans)/i.test(fam))) {
+        W(`preprint 风格正文字体是「${fam.split(",")[0]}」：预印本风格应使用宋体（衬线）`);
+      }
       const fs = parseFloat(getComputedStyle(p).fontSize);
       out.info.body_px = fs;
-      if (fs < 10.8 || fs > 12.6) W(`正文字号 ${fs}px：原片约 11.6px（太大像幻灯片，太小读不清）`);
+      const minFs = style === "preprint" ? 10.5 : 9.8, maxFs = 12.6;
+      if (fs < minFs || fs > maxFs) W(`正文字号 ${fs}px 超出推荐范围（${minFs}–${maxFs}px）：偏大会压缩单页信息承载量，建议收紧至 10.5–12.2px 并通过复合分栏提升密度`);
     }
 
-    // 8. 文字量（密度）
+    // 8. 信息密度：结合实质信息单元数、文字量与视觉区块面积占比综合评估
     const chars = (page.innerText || "").replace(/\s/g, "").length;
     out.info.chars = chars;
-    if (chars < 1800) W(`页面只有 ${chars} 字：原片是密排一页纸（约 2500 字以上）`);
+    out.info.svg_count = svgs.length;
+    const infoBlocks = page.querySelectorAll("h2, h3, table, .code-block, .term-block, .algo, .callout, .metric-card").length
+      + [...svgs].filter((s) => !s.closest(".mark")).length;
+    out.info.info_blocks = infoBlocks;
+    const contentArea = (1080 - pad.l - pad.r) * (1440 - pad.t - pad.b);
+    let visualArea = 0;
+    page.querySelectorAll("svg, .code-block, .term-block, .algo, table.cmp, .metric-card").forEach((el) => {
+      if (el.closest(".mark")) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) visualArea += r.width * r.height;
+    });
+    const visualRatio = +(visualArea / Math.max(1, contentArea)).toFixed(2);
+    out.info.visual_area_ratio = visualRatio;
+    if (style === "preprint") {
+      if (chars < 1500 && visualRatio < 0.45) W(`页面只有 ${chars} 字且视觉区占比较低（${visualRatio}）：预印本风格应保持高信息密度`);
+    } else if ((chars < 1500 && visualRatio < 0.42) || (chars < 1000 && visualRatio < 0.50)) {
+      W(`单页信息承载偏薄（${chars} 字，${infoBlocks} 个单元，视觉占比 ${visualRatio}）：建议补充深层机制、真实数据/边界权衡或采用复合双栏布局`);
+    }
   } catch (err) {
     E("审计脚本异常：" + (err && err.stack || err));
   }

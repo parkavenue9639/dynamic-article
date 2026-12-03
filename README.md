@@ -13,7 +13,7 @@
 
 </div>
 
-产物是一个自包含 HTML：1080×1440 的白底双栏页面，24 秒无声循环。镜头固定，动的只有「正在讲的那句话」和图里对应的部件，外加几路并行的局部动效（任务卡轮换、算法游标、表格行、沿循环图跑动的圆点）。不依赖网络和外部资源，浏览器直接打开就能播放；URL 加 `?t=10&chrome=0` 可以定格任意时刻，用来截图或发帖。
+产物是一个自包含 HTML：1080×1440 的一页纸，24 秒无声循环。先调研提炼一手证据，再根据内容选择或自创风格与版面结构（不再局限于单一预印本模板），镜头固定，动的只有「正在讲的那句话」和对应的图示/代码部件，外加几路并行的局部动效。不依赖网络和外部资源，浏览器直接打开就能播放；URL 加 `?t=10&chrome=0` 可以定格任意时刻，用来截图或发帖。
 
 *An agent skill that turns a paper into a self-contained, looping, one-page animated preprint (Chinese typesetting). The text being "narrated" and the matching figure parts light up together; every frame is reproducible via `?t=`.*
 
@@ -38,6 +38,8 @@ git clone https://github.com/parkavenue9639/dynamic-article ~/.agents/skills/dyn
 | OMP / lcp | 不需要，自动读取 `~/.agents/skills` | lcp 19.4.0 |
 | Claude Code | `ln -s ~/.agents/skills/dynamic-article ~/.claude/skills/dynamic-article` | 2.1.335 |
 | Antigravity（agy） | `ln -s ~/.agents/skills/dynamic-article ~/.gemini/antigravity/skills/dynamic-article` | agy 1.5.22 |
+| WorkBuddy | `ln -s ~/.agents/skills/dynamic-article ~/.workbuddy/skills/dynamic-article` | 已配置 |
+| Cursor | `ln -s ~/.agents/skills/dynamic-article ~/.cursor/skills/dynamic-article` | 已配置 |
 
 「已实测」指在该版本里确认 agent 能发现这个 skill。完整生成流程只在 lcp 上跑通过。
 
@@ -56,15 +58,16 @@ agent 会依次读论文、压成一页的固定栏位、写讲解步表、套�
 也可以手动跑验收：
 
 ```bash
-python3 -I scripts/check.py article.html            # 审计 + 5 帧截图 + 拼图，输出到 _check/
-python3 -I scripts/check.py article.html --scale 2  # 高清截图，用来核对小字
+python3 -I scripts/check.py article.html                      # 审计 + 5 帧截图 + 拼图，输出到 _check/
+python3 -I scripts/check.py article.html --reference playbook # 指定对照预设样板（或图片路径）
+python3 -I scripts/check.py article.html --scale 2            # 高清截图，用来核对小字
 ```
 
 ## 作者图标
 
-页眉左上角放的是**做这一页的 agent 自己的图标**。仓库预置了 Claude Code、Codex、OMP、Antigravity、Grok 五个：
+页眉左上角放的是**做这一页的 agent 自己的图标**。仓库预置了 Claude Code、Codex、OMP、Antigravity、Grok、WorkBuddy 六个：
 
-<img src="docs/marks.png" width="280" alt="五个预置作者图标的页眉效果">
+<img src="docs/marks.png" width="280" alt="六个预置作者图标的页眉效果">
 
 ```bash
 python3 -I scripts/mark.py detect                              # 只识别，打印依据
@@ -85,16 +88,18 @@ python3 -I scripts/mark.py apply article.html --file logo.png  # 使用自己的
 ## 目录结构
 
 ```
-SKILL.md                    agent 读的主说明：流程、硬性规则、神似检查
+SKILL.md                    agent 读的主说明：流程、核心不变量与自由度、硬性规则
 references/
-  visual-spec.md            配色、字体、版面骨架、组件、栏位与字数预算
-  motion-spec.md            讲解步写法、data-* 动效声明、TIMELINE 参数
+  research-distill.md       单篇精读与多源调研提炼法、内容提炼卡、载体映射
+  visual-spec.md            通用视觉纪律、5 套预设风格、自创指南与通用区段拼装
+  motion-spec.md            讲解步写法、data-* / data-visual 动效声明、TIMELINE 参数
   reference-assets.md       对照素材说明（素材本身不在仓库里，见下）
 assets/
-  template/article.html     可运行的完整模板（Harness² 示例），agent 复制后替换内容
+  template/base.html        风格解耦的通用最小底座（推荐起点）
+  template/article.html     preprint 风格完整示例（Harness²）
   marks/                    预置作者图标 + marks.json 识别规则
 scripts/
-  check.py                  审计 + 截图 + 拼图（调用本机 Chrome）
+  check.py                  审计 + 截图 + 拼图（支持 --reference 按风格对照）
   audit.js                  注入页面执行的审计脚本
   mark.py                   识别 harness 并嵌入作者图标
 ```
@@ -107,7 +112,7 @@ skill 在没有这些素材时也能完整使用：规格文档和模板已经�
 
 ## 商标声明
 
-`assets/marks/` 中的图标分别是 Anthropic（Claude Code）、OpenAI（Codex）、oh-my-pi（OMP）、Google（Antigravity）、xAI（Grok）的商标或产品图标，权利归各自所有者。这里只用来标明「这一页是哪个 agent 做的」，不表示与这些公司存在任何关联或获得其认可。这些图标**不在 MIT 许可范围内**。各图标的来源记录在 `marks.json` 中。
+`assets/marks/` 中的图标分别是 Anthropic（Claude Code）、OpenAI（Codex）、oh-my-pi（OMP）、Google（Antigravity）、xAI（Grok）、Tencent（WorkBuddy）的商标或产品图标，权利归各自所有者。这里只用来标明「这一页是哪个 agent 做的」，不表示与这些公司存在任何关联或获得其认可。这些图标**不在 MIT 许可范围内**。各图标的来源记录在 `marks.json` 中。
 
 ## 许可
 

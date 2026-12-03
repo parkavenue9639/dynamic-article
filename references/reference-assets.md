@@ -32,15 +32,15 @@ ffmpeg -v error -ss 10 -i assets/reference/original-loop.mp4 -frames:v 1 /tmp/re
 
 后半段抽出的帧会发虚，这是视频压缩造成的，不是原片在淡出。核对清晰度用 frame-01 和 frame-04。
 
-## 同一字体家族的其他样板
+## 同一家族的其他预设学习样板
 
-它们也是密排中文一页纸，只是分区不同。用户另给样板时，按那份来做，不要硬套主模板。
+它们也是密排中文一页纸，只是风格和版面结构不同。可以在 `base.html` 中直接选择对应 `data-style`，或作为自创风格的参考（`check.py --reference <风格名>` 可将其拼入对照图）：
 
-| 文件 | 特点 |
-|---|---|
-| `assets/reference/other-templates/reading-notes.jpg` | 「读书笔记」顶栏 + 黑色标题条，更像读后笔记 |
-| `assets/reference/other-templates/harness-notes.jpg` | 「Harness 笔记」顶栏加日期，多图网格 |
-| `assets/reference/other-templates/grokbot-obsidian.jpg` | 大号无衬线标题 + 知识图谱，更像系统说明页 |
+| 文件 | 对应预设 | 特点 |
+|---|---|---|
+| `assets/reference/other-templates/reading-notes.jpg` | `reading-notes` | 「读书笔记」顶栏 + 反白黑标题块 + 首字下沉 + 黑白高对比图与粗框结论，适合深度拆解与观点长文 |
+| `assets/reference/other-templates/harness-notes.jpg` | `playbook` | 「Harness 笔记」顶栏 + 2×3 六宫格分步图解 + 左循环图右 20 行代码/提示词清单，适合工程方法卡 |
+| `assets/reference/other-templates/grokbot-obsidian.jpg` | `system-sheet` | 大号无衬线标题 + 通栏知识图谱/流水线 + 暗色日志块 + 时间表与成本大字，适合系统说明与工具链页 |
 
 ## 反例
 

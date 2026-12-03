@@ -138,6 +138,37 @@
       "path": [
         "\\.grok/bin"
       ]
+    },
+    {
+      "id": "workbuddy",
+      "name": "WorkBuddy",
+      "file": "workbuddy.png",
+      "aliases": [
+        "wb",
+        "work-buddy",
+        "codebuddy",
+        "cbc"
+      ],
+      "process": [
+        "workbuddy\\.app",
+        "com\\.workbuddy\\.workbuddy",
+        "/workbuddy$",
+        "^workbuddy$",
+        "\\.workbuddy/",
+        "/codebuddy$",
+        "^codebuddy$"
+      ],
+      "env": [
+        "WORKBUDDY_SESSION_ID",
+        "WORKBUDDY_AGENT",
+        "CODEBUDDY_SESSION_ID"
+      ],
+      "source": "本机 WorkBuddy.app（bundle id com.workbuddy.workbuddy）icon.icns，裁去 macOS 图标留白后缩放到 96px",
+      "call_env": [],
+      "path": [
+        "workbuddy\\.app",
+        "\\.workbuddy/"
+      ]
     }
   ]
 }

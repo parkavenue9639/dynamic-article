@@ -25,7 +25,12 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL = HERE.parent
-REFERENCE = SKILL / "assets" / "reference" / "frame-04.jpg"
+STYLE_REFERENCES = {
+    "preprint": SKILL / "assets" / "reference" / "frame-04.jpg",
+    "reading-notes": SKILL / "assets" / "reference" / "other-templates" / "reading-notes.jpg",
+    "playbook": SKILL / "assets" / "reference" / "other-templates" / "harness-notes.jpg",
+    "system-sheet": SKILL / "assets" / "reference" / "other-templates" / "grokbot-obsidian.jpg",
+}
 
 CHROME_CANDIDATES = [
     os.environ.get("CHROME", ""),
@@ -97,10 +102,24 @@ def shoot(binary, src, out, times, scale):
     return shots
 
 
-def contact_sheet(binary, out, shots, with_ref):
+def resolve_reference(ref_arg, detected_style):
+    if ref_arg:
+        p = STYLE_REFERENCES.get(ref_arg.lower())
+        if p is None:
+            p = pathlib.Path(ref_arg).expanduser().resolve()
+        return (ref_arg, p) if p.exists() else (None, None)
+    style = (detected_style or "preprint").lower()
+    p = STYLE_REFERENCES.get(style)
+    if p and p.exists():
+        return style, p
+    return None, None
+
+
+def contact_sheet(binary, out, shots, ref_info):
     tiles = []
-    if with_ref and REFERENCE.exists():
-        tiles.append(("参考 frame-04", REFERENCE.as_uri()))
+    ref_label, ref_path = ref_info
+    if ref_path and ref_path.exists():
+        tiles.append((f"参考（{ref_label}）", ref_path.as_uri()))
     tiles += [(f"t = {t}s", p.as_uri()) for t, p in shots]
     if not tiles:
         return None
@@ -132,7 +151,8 @@ def main():
     ap.add_argument("--window", default="1080x1504", help="审计用窗口尺寸（含底部控制条）")
     ap.add_argument("--scale", default="1", help="截图像素比，核对细节可用 2")
     ap.add_argument("--no-shots", action="store_true")
-    ap.add_argument("--no-reference", action="store_true", help="拼图里不放参考帧（用户给了别的样板时）")
+    ap.add_argument("--reference", help="指定对照参考图（预设风格名如 playbook，或图片路径）")
+    ap.add_argument("--no-reference", action="store_true", help="拼图里不放参考帧")
     a = ap.parse_args()
 
     src = pathlib.Path(a.html).resolve()
@@ -159,7 +179,8 @@ def main():
     if not a.no_shots:
         times = [x.strip() for x in a.times.split(",") if x.strip()]
         shots = shoot(binary, src, out, times, a.scale)
-        sheet = contact_sheet(binary, out, shots, not a.no_reference)
+        ref_info = (None, None) if a.no_reference else resolve_reference(a.reference, rep.get("info", {}).get("style"))
+        sheet = contact_sheet(binary, out, shots, ref_info)
         print(f"== 截图 {len(shots)} 张 → {out}")
         if sheet:
             print(f"== 对照拼图 → {sheet}（用 Read 打开逐项对照）")

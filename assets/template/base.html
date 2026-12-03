@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>动态文章通用底座（dynamic-article）</title>
+<!--
+  动态文章通用底座（base.html）
+  使用方式：
+  1. 在 #page 上设置 data-style="preprint | reading-notes | playbook | system-sheet | blueprint | custom"
+     预设只是快捷起点，可直接覆写 :root / #page[data-style] 中的 CSS 变量来微调或自创风格。
+  2. 按内容提炼卡从下面的通用区段（Band）和组件中自由组合，不硬凑不需要的栏位。
+  3. 编写 TIMELINE（steps / seqs / rides），保持 ENGINE 段原样不动。
+-->
+<style>
+  /* ========== ① STYLE：语义变量 + 预设风格 + 通用区段 + 动效外观 ========== */
+  :root {
+    --serif: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", serif;
+    --sans: "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --mono: "Menlo", "SF Mono", "Consolas", "Noto Sans Mono CJK SC", monospace;
+
+    /* 默认语义变量（preprint 基准，可按风格覆写） */
+    --paper: #ffffff;
+    --stage: #1c1b19;
+    --ink: #171717;
+    --body: #222222;
+    --muted: #5a5a5a;
+    --faint: #9aa0aa;
+    --line: #d5d7de;
+    --accent: #3e5688;
+    --accent-ink: #2c3f66;
+    --accent-soft: #dbe4f4;
+    --accent-wash: #eef2f9;
+    --hl-bg: #c9d7f0;
+    --hl-row-bg: #d9e3f4;
+    --fig: #3a4356;
+    --fig-faint: #8a92a2;
+    --font-title: var(--serif);
+    --font-body: var(--serif);
+    --body-size: 11.2px;
+    --body-lh: 1.46;
+    --chrome-h: 64px;
+  }
+
+  /* 预设 1：学术预印本（preprint） */
+  #page[data-style="preprint"] {
+    --accent: #3e5688; --accent-ink: #2c3f66; --accent-soft: #dbe4f4; --accent-wash: #eef2f9;
+    --hl-bg: #c9d7f0; --hl-row-bg: #d9e3f4; --fig: #3a4356;
+    --font-title: var(--serif); --font-body: var(--serif);
+  }
+  /* 预设 2：黑白读书笔记（reading-notes） */
+  #page[data-style="reading-notes"] {
+    --ink: #111111; --body: #1f1f1f; --muted: #555555; --line: #cccccc;
+    --accent: #111111; --accent-ink: #000000; --accent-soft: #e6e6e6; --accent-wash: #f4f4f4;
+    --hl-bg: #e0e0e0; --hl-row-bg: #ebebeb; --fig: #1a1a1a;
+    --font-title: var(--serif); --font-body: var(--serif);
+  }
+  /* 预设 3：工程方法卡（playbook） */
+  #page[data-style="playbook"] {
+    --ink: #111827; --body: #1f2937; --muted: #4b5563; --line: #d1d5db;
+    --accent: #1e3a5f; --accent-ink: #0f2540; --accent-soft: #dce6f2; --accent-wash: #f3f6fa;
+    --hl-bg: #d2e0f0; --hl-row-bg: #e3ecf6; --fig: #1f2937;
+    --font-title: var(--sans); --font-body: var(--sans);
+    --body-size: 11px;
+  }
+  /* 预设 4：系统架构说明页（system-sheet） */
+  #page[data-style="system-sheet"] {
+    --ink: #0f172a; --body: #1e293b; --muted: #475569; --line: #cbd5e1;
+    --accent: #2b5b84; --accent-ink: #1a3b57; --accent-soft: #dbeafe; --accent-wash: #f1f5f9;
+    --hl-bg: #cfe2f7; --hl-row-bg: #e2eefb; --fig: #334155;
+    --font-title: var(--sans); --font-body: var(--sans);
+    --body-size: 11px;
+  }
+  /* 预设 5：扁平工程蓝图（blueprint） */
+  #page[data-style="blueprint"] {
+    --paper: #ffffff; --ink: #0f172a; --body: #1e293b; --muted: #64748b; --line: #cbd5e1;
+    --accent: #0f172a; --accent-ink: #0f172a; --accent-soft: #e2e8f0; --accent-wash: #f8fafc;
+    --hl-bg: #e2e8f0; --hl-row-bg: #f1f5f9; --fig: #334155;
+    --font-title: var(--sans); --font-body: var(--sans);
+    --body-size: 10.8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--stage); color: var(--ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body.no-chrome { --chrome-h: 0px; }
+  #stage {
+    position: fixed; left: 0; right: 0; top: 0; bottom: var(--chrome-h);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #page {
+    position: relative; flex: none;
+    width: 1080px; height: 1440px;
+    transform-origin: center center;
+    background: var(--paper); color: var(--ink);
+    font-family: var(--font-body);
+    padding: 20px 32px 14px 36px;
+    display: flex; flex-direction: column; gap: 8px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.45);
+    overflow: hidden;
+  }
+
+  /* 左侧竖排出处（可选，preprint 常用） */
+  .margin-note {
+    position: absolute; left: 16px; bottom: 120px;
+    transform: rotate(-90deg); transform-origin: left top;
+    font-size: 11px; letter-spacing: .06em; color: var(--faint);
+    white-space: nowrap; pointer-events: none; width: 0;
+  }
+  .margin-note span { margin-right: 18px; }
+
+  /* 页眉（保留 .mark 与 .brand-name 以兼容 scripts/mark.py） */
+  header.top {
+    position: relative; display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0 6px; min-height: 46px; flex-shrink: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #page[data-style="preprint"] header.top { border-bottom: 0; padding-bottom: 4px; }
+  #page[data-style="preprint"] header.top::before {
+    content: ""; position: absolute; left: 22%; right: 0; top: 0; height: 1px; background: #e3e6ee;
+  }
+  #page[data-style="preprint"] header.top::after {
+    content: ""; position: absolute; top: -1px; left: 22%; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent 0 8%, var(--accent) 8% 38%, transparent 38% 72%, var(--accent) 72% 100%);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .mark { width: 30px; height: 30px; flex: none; border-radius: 8px; overflow: hidden; }
+  .mark svg, .mark img { width: 100%; height: 100%; display: block; }
+  .brand-name { font-family: var(--sans); font-weight: 600; font-size: 14.5px; letter-spacing: -.01em; }
+  .top-right { text-align: right; font-family: var(--sans); font-size: 10px; color: var(--muted); line-height: 1.55; }
+  .top-right .tag { color: var(--accent); font-weight: 600; }
+
+  /* 标题区 */
+  .hero-head { text-align: center; flex-shrink: 0; }
+  h1.title {
+    font-family: var(--font-title); font-weight: 900; text-align: center;
+    line-height: 1.15; margin: 0 0 6px; color: var(--ink); font-size: 38px; letter-spacing: -.02em;
+  }
+  h1.title .en { display: block; font-size: 36px; }
+  h1.title .zh { display: block; font-size: 44px; letter-spacing: -.03em; }
+  .subtitle { text-align: center; font-size: 13.5px; color: var(--muted); margin: 0 36px 4px; }
+  .byline { text-align: center; font-size: 11px; color: var(--muted); }
+  .byline .code { font-family: var(--mono); font-size: 10.5px; color: var(--accent); }
+
+  /* 正文排版 */
+  p, li { font-size: var(--body-size); line-height: var(--body-lh); color: var(--body); }
+  .justify p { text-align: justify; text-justify: inter-ideograph; }
+  h2.sec { font-family: var(--font-title); font-size: 15.5px; font-weight: 700; margin: 0 0 5px; color: var(--ink); }
+  h2.sec .no { color: var(--accent); margin-right: 7px; }
+  .caption { font-size: 10.2px; line-height: 1.45; color: var(--muted); margin-top: 4px; text-align: justify; }
+  .caption b { color: var(--ink); }
+
+  /* ========== 通用版面区段（按需自由组合） ========== */
+  .band { flex-shrink: 0; }
+  .band-grow { flex: 1 1 auto; min-height: 0; }
+  .abs-split { display: grid; grid-template-columns: 1.72fr 1fr; gap: 20px; align-items: start; }
+  .lead-center { max-width: 920px; margin: 0 auto; text-align: justify; }
+  .lead-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .band-hero { width: 100%; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; align-items: start; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 0.94fr; gap: 8px 16px; align-items: start; }
+  .grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+  .grid-2x3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; }
+  .split-visual { display: grid; grid-template-columns: 1fr 1.35fr; gap: 18px; align-items: stretch; }
+  .cols-2, .body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
+  .cols-asym { display: grid; grid-template-columns: 1.35fr 1fr; gap: 0 24px; }
+  .col { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .band-stack { display: flex; flex-direction: column; gap: 12px; }
+
+  /* ========== 通用组件（有才放，不硬凑） ========== */
+  .fig-panel { min-width: 0; flex-shrink: 0; }
+  .fig-panel svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .fig-boxed {
+    border: 1px solid var(--line); background: var(--accent-wash);
+    border-radius: 4px; padding: 8px 10px;
+  }
+  .points {
+    background: var(--accent-wash); border: 1px solid var(--line);
+    border-radius: 3px; padding: 8px 10px 6px;
+  }
+  .points h2 { font-size: 14px; font-weight: 700; margin-bottom: 5px; }
+  .points ul { list-style: none; }
+  .points li { position: relative; padding: 2px 4px 2px 14px; margin-bottom: 3px; border-radius: 2px; }
+  .points li::before {
+    content: ""; position: absolute; left: 3px; top: 8px; width: 5px; height: 5px;
+    background: var(--accent); transform: rotate(45deg);
+  }
+  .callout {
+    border: 1.5px solid var(--ink); background: var(--paper);
+    padding: 8px 12px; border-radius: 3px;
+  }
+  .callout-title { font-weight: 700; font-size: 12.5px; color: var(--accent); margin-bottom: 3px; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 10.6px; line-height: 1.35; }
+  table.cmp th, table.cmp td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--line); }
+  table.cmp th { font-weight: 700; border-top: 1.2px solid var(--ink); border-bottom: 1px solid var(--ink); }
+  .algo, .code-block {
+    border-top: 1.2px solid var(--ink); border-bottom: 1.2px solid var(--ink);
+    padding: 6px 6px; font-family: var(--mono); font-size: 10.2px; line-height: 1.65;
+    background: var(--paper);
+  }
+  .code-block { border: 1px solid var(--line); border-radius: 4px; background: var(--accent-wash); }
+  .algo .ah, .code-block .ah {
+    font-family: var(--font-title); font-weight: 700; font-size: 11.4px;
+    padding: 0 4px 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px;
+  }
+  .algo .ln, .code-block .ln {
+    display: grid; grid-template-columns: 12px 18px 1fr auto; gap: 0 4px;
+    padding: 0 4px; white-space: pre; border-radius: 2px;
+  }
+  .algo .n, .code-block .n { color: var(--faint); text-align: right; }
+  .algo .kw, .code-block .kw { color: var(--accent-ink); font-weight: 700; }
+  .algo .cm, .code-block .cm { color: var(--accent); padding-left: 8px; font-family: var(--font-body); }
+  .term-block {
+    background: #161b22; color: #e6edf3; border-radius: 4px; padding: 8px 10px;
+    font-family: var(--mono); font-size: 10px; line-height: 1.55;
+  }
+  .term-block .ln { padding: 1px 4px; border-radius: 2px; }
+  .metric-card {
+    border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; background: var(--paper);
+  }
+  .metric-card .val { font-family: var(--sans); font-size: 24px; font-weight: 800; color: var(--accent); }
+  .footnotes {
+    font-size: 9.6px; color: var(--muted); border-top: 1px solid var(--line);
+    padding-top: 4px; line-height: 1.45;
+  }
+
+  /* 页脚 */
+  footer.pg {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line);
+    font-size: 10.5px; color: var(--muted); flex-shrink: 0;
+  }
+  footer.pg .l { font-style: italic; }
+  footer.pg .c { color: var(--ink); }
+  footer.pg .r { text-align: right; font-family: var(--sans); font-size: 9.5px; }
+
+  /* ========== 动效外观（由引擎写入的 --k / --p 驱动，不写死颜色） ========== */
+  [data-step], [data-seq], [data-hit], [data-appear] { --k: 0; --p: 0; }
+  .hl {
+    background-image: linear-gradient(var(--hl-c), var(--hl-c));
+    --hl-c: color-mix(in srgb, var(--hl-bg) calc(var(--k) * 100%), transparent);
+    background-repeat: no-repeat; background-position: 0 0;
+    background-size: calc(var(--p) * 100%) 100%;
+    color: color-mix(in srgb, var(--accent-ink) calc(var(--k) * 100%), var(--body));
+    border-radius: 1px;
+  }
+  .hl-row { background: color-mix(in srgb, var(--hl-row-bg) calc(var(--k) * 100%), transparent); }
+  .term-block .hl-row {
+    background: color-mix(in srgb, var(--accent) calc(var(--k) * 58%), transparent);
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent-soft) calc(var(--k) * 100%), transparent);
+  }
+  .hl-card {
+    border-color: color-mix(in srgb, var(--accent) calc(var(--k) * 100%), var(--line));
+    background-color: color-mix(in srgb, var(--accent-wash) calc(var(--k) * 100%), var(--paper));
+    box-shadow:
+      inset 3px 0 0 color-mix(in srgb, var(--accent) calc(var(--k) * 100%), transparent),
+      0 0 calc(var(--k) * 6px) color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .points li.hl-row::before { background: color-mix(in srgb, var(--accent-ink) calc(var(--k) * 100%), var(--accent)); }
+  .algo .ln .mk, .code-block .ln .mk { color: var(--accent); opacity: var(--k); font-size: 9px; }
+  .hl-box { filter: drop-shadow(0 0 calc(var(--k) * 4px) color-mix(in srgb, var(--accent) 55%, transparent)); }
+  .hl-box > .f {
+    fill: color-mix(in srgb, var(--accent-soft) calc(var(--k) * 100%), var(--f0, #fff));
+    stroke: color-mix(in srgb, var(--accent) calc(var(--k) * 100%), var(--fig));
+    stroke-width: calc(1.1px + var(--k) * 0.9px);
+  }
+  .hl-on { opacity: var(--k); }
+  .hl-grp .s3 { fill: color-mix(in srgb, var(--accent) calc(var(--k) * 100%), var(--accent-soft)); }
+  .hl-grp rect { stroke: color-mix(in srgb, var(--accent-ink) calc(var(--k) * 100%), var(--fig)); }
+  .appear { opacity: var(--k); }
+  .ride { pointer-events: none; }
+
+  /* 播放条（在页面外保留带里，不压纸面） */
+  #chrome {
+    position: fixed; left: 0; right: 0; bottom: 0; height: var(--chrome-h);
+    display: flex; align-items: center; justify-content: center; z-index: 5;
+  }
+  body.no-chrome #chrome { display: none; }
+  #chrome .bar {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(243,240,232,.08); border: 1px solid rgba(243,240,232,.14);
+    color: #f3f0e8; font-family: var(--sans); font-size: 12px; letter-spacing: .04em;
+    padding: 5px 10px; border-radius: 999px;
+  }
+  #chrome button {
+    appearance: none; border: 0; background: transparent; color: inherit; font: inherit;
+    cursor: pointer; padding: 3px 9px; border-radius: 999px;
+  }
+  #chrome button:hover, #chrome button:focus-visible { background: rgba(243,240,232,.16); outline: none; }
+  #chrome .track { position: relative; width: 180px; height: 14px; cursor: pointer; }
+  #chrome .track::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: rgba(243,240,232,.25); }
+  #chrome .fill { position: absolute; left: 0; top: 6px; height: 2px; width: 0; background: #f3f0e8; }
+  #chrome .ticks i { position: absolute; top: 3px; width: 1px; height: 8px; background: rgba(243,240,232,.45); }
+  #chrome .label { min-width: 150px; opacity: .8; font-size: 11.5px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+<div id="page" data-style="preprint">
+  <!-- ========== ② PAGE（替换以下内容区，按需组合 Band） ========== -->
+  <header class="top">
+    <div class="brand">
+      <!-- 作者图标：用 scripts/mark.py apply 自动嵌入当前 harness 图标 -->
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 30 30"><rect width="30" height="30" rx="8" fill="#1f2a44"/><circle cx="15" cy="15" r="7.2" fill="none" stroke="#e9eef8" stroke-width="2"/><circle cx="15" cy="15" r="2.4" fill="#9fb6e0"/><path d="M15 3.5v4M15 22.5v4M3.5 15h4M22.5 15h4" stroke="#e9eef8" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+      <div class="brand-name">动态文章</div>
+    </div>
+    <div class="top-right">最小通用底座<br><span class="tag">◆ 风格预设与内容布局解耦</span></div>
+  </header>
+
+  <div class="hero-head">
+    <h1 class="title">
+      <span class="en">Dynamic Article</span>
+      <span class="zh">按内容塑造版面的动态一页纸</span>
+    </h1>
+    <p class="subtitle">先调研提炼证据，再选定或自创视觉风格，按叙事逻辑拼装区段</p>
+    <p class="byline">作者 / 机构（纯文本）　出处：<span class="code">example.org/source</span></p>
+  </div>
+
+  <div class="band abs-split justify">
+    <section class="abstract">
+      <h2>导语</h2>
+      <p><span class="hl" data-step="1">动笔之前先完成内容提炼：明确核心命题、一手证据账本与边界条件，再决定页面需要哪些视觉载体。</span><span class="hl" data-step="2">无论是学术论文、工程方法卡还是系统架构说明，都可以自由组合通栏主图、分步网格或代码清单，并通过讲解步同步点亮文字与图示。</span></p>
+    </section>
+    <section class="points">
+      <h2>结构要点</h2>
+      <ul>
+        <li class="hl-row" data-step="1">内容决定布局：有真实结构才放图，有代码才放清单，不硬凑栏位。</li>
+        <li class="hl-row" data-step="2">多路并行：讲解步、慢轨道与路径圆点由确定性引擎统一驱动。</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="band split-visual">
+    <div class="fig-panel fig-boxed" id="fig-flow">
+      <svg viewBox="0 0 420 220">
+        <defs>
+          <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#3a4356"/></marker>
+        </defs>
+        <path id="ride-flow" d="M60 110 H360" fill="none" stroke="var(--fig)" stroke-width="1.4" marker-end="url(#arr)"/>
+        <circle class="ride" data-ride="flow" r="4" fill="var(--accent)" stroke="#fff" stroke-width="1.2"/>
+        <g class="hl-box" data-step="1" data-hit="flow@0.15">
+          <rect class="f" x="28" y="76" width="110" height="68" rx="6" fill="#fff"/>
+          <text x="83" y="106" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">1. 调研提炼</text>
+          <text x="83" y="124" text-anchor="middle" font-size="10" fill="var(--muted)">一手来源与证据卡</text>
+        </g>
+        <g class="hl-box" data-step="2" data-hit="flow@0.85">
+          <rect class="f" x="260" y="76" width="130" height="68" rx="6" fill="#fff"/>
+          <text x="325" y="106" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">2. 风格与布局</text>
+          <text x="325" y="124" text-anchor="middle" font-size="10" fill="var(--muted)">预设或自创区段拼装</text>
+        </g>
+      </svg>
+      <p class="caption"><b>图 1：</b>内容先于版式，讲解步同时点亮左文与右图或代码清单。</p>
+    </div>
+
+    <div class="code-block" data-visual="timeline-sample">
+      <div class="ah">配置示例：非 SVG 视觉载体同样支持 data-visual 联动</div>
+      <div class="ln hl-row" data-seq="code:0"><span class="mk">▶</span><span class="n">1</span><span><span class="kw">style</span>: "playbook" | "custom"</span><span class="cm">// 视觉气质</span></div>
+      <div class="ln hl-row" data-seq="code:1"><span class="mk">▶</span><span class="n">2</span><span><span class="kw">bands</span>: [lead, split-visual, cols]</span><span class="cm">// 按内容拼装</span></div>
+      <div class="ln hl-row" data-step="2" data-seq="code:2"><span class="mk">▶</span><span class="n">3</span><span><span class="kw">steps</span>: [{ id, from, to, label }]</span><span class="cm">// 图文同步高亮</span></div>
+      <div class="ln hl-row" data-seq="code:3"><span class="mk">▶</span><span class="n">4</span><span><span class="kw">check</span>: scripts/check.py --reference</span><span class="cm">// 自动化验收</span></div>
+    </div>
+  </div>
+
+  <div class="band band-grow cols-2 justify">
+    <div class="col">
+      <section>
+        <h2 class="sec"><span class="no">1</span>核心原则</h2>
+        <p>动态文章的核心价值在于高密度信息编排与讲解步联动，而不是把所有论文或文章塞进同一个固定模板。先提炼事实与机制，再选择合适的视觉载体。</p>
+      </section>
+    </div>
+    <div class="col">
+      <section>
+        <h2 class="sec"><span class="no">2</span>按需扩展</h2>
+        <p>替换本底座的区段与内容，在 TIMELINE 中定义 5–7 个讲解步，配合并行轨道与路径圆点，即可生成自包含且支持 <code>?t=</code> 确定性定位的动态文章。</p>
+      </section>
+    </div>
+  </div>
+
+  <footer class="pg">
+    <span class="l">Dynamic Article Base</span>
+    <span class="c">1</span>
+    <span class="r">base.html</span>
+  </footer>
+</div>
+</div>
+
+<div id="chrome" aria-label="播放控制">
+  <div class="bar">
+    <button id="btn-prev" title="上一步 (←)">◀</button>
+    <button id="btn-toggle" title="播放/暂停 (空格)">暂停</button>
+    <button id="btn-next" title="下一步 (→)">▶</button>
+    <div class="track" id="track"><div class="fill" id="progress"></div><div class="ticks" id="ticks"></div></div>
+    <span class="label" id="step-label"></span>
+    <button id="btn-replay" title="从头播放">↺</button>
+  </div>
+</div>
+
+<script>
+/* ========== ③ TIMELINE（每篇重写） ========== */
+window.TIMELINE = {
+  duration: 12,
+  fade: 0.35,
+  sweep: 1.2,
+  poster: 2,
+  steps: [
+    { id: 1, from: -0.4, to: 5.6, label: "调研与提炼" },
+    { id: 2, from: 5.6,  to: 11.6, label: "风格与布局" }
+  ],
+  seqs: {
+    code: { start: 0, step: 3, hold: 2.8, count: 4 }
+  },
+  rides: {
+    flow: { path: "#ride-flow", period: 6, start: 0, hitWidth: 0.14 }
+  }
+};
+
+/* ========== ④ ENGINE（不要改） ========== */
+(function () {
+  const TL = window.TIMELINE, D = TL.duration, F = TL.fade || 0.35, SW = TL.sweep || 1.2;
+  const mod = (x, m) => ((x % m) + m) % m;
+  const c01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+  const sm = (x) => { x = c01(x); return x * x * (3 - 2 * x); };
+  function env(t, a, b, P) {
+    const len = b - a, d = mod(t - a, P);
+    if (d >= len) return { k: 0, d: -1 };
+    return { k: sm(d / F) * sm((len - d) / F), d };
+  }
+  const stepById = {}; TL.steps.forEach((s) => (stepById[s.id] = s));
+  const rides = {};
+  for (const n in TL.rides || {}) {
+    const cfg = TL.rides[n], path = document.querySelector(cfg.path);
+    rides[n] = { cfg, path, len: path ? path.getTotalLength() : 0 };
+  }
+  const items = Array.from(document.querySelectorAll("[data-step],[data-seq],[data-hit],[data-appear],[data-ride]")).map((el) => {
+    const d = el.dataset, it = { el };
+    if (d.step) it.steps = d.step.trim().split(/[\s,]+/).map(Number);
+    if (d.seq) it.seqs = d.seq.trim().split(/\s+/).map((x) => { const [n, i] = x.split(":"); return [n, +i]; });
+    if (d.hit) it.hits = d.hit.trim().split(/\s+/).map((x) => { const [n, p] = x.split("@"); return [n, +p]; });
+    if (d.appear) it.appear = +d.appear;
+    if (d.ride) it.ride = d.ride;
+    it.floor = d.floor ? +d.floor : 0;
+    return it;
+  });
+  const fx = (v) => v.toFixed(3);
+  function seqK(name, i, t) {
+    const c = TL.seqs && TL.seqs[name]; if (!c) return 0;
+    const P = c.step * c.count, a = c.start + i * c.step;
+    let k = env(t, a, a + c.hold, P).k;
+    if (c.window) k *= env(t, c.window[0], c.window[1], D).k;
+    return k;
+  }
+  const ridePhase = (n, t) => mod((t - (rides[n].cfg.start || 0)) / rides[n].cfg.period, 1);
+  const rideWin = (n, t) => { const w = rides[n].cfg.window; return w ? env(t, w[0], w[1], D).k : 1; };
+
+  window.seek = function (t) {
+    t = mod(t, D);
+    for (const it of items) {
+      const el = it.el;
+      if (it.ride) {
+        const r = rides[it.ride];
+        if (r && r.path) {
+          const pt = r.path.getPointAtLength(ridePhase(it.ride, t) * r.len);
+          el.setAttribute("transform", "translate(" + pt.x.toFixed(2) + " " + pt.y.toFixed(2) + ")");
+          el.style.opacity = fx(rideWin(it.ride, t));
+        }
+        continue;
+      }
+      let k = 0, p = 1;
+      if (it.steps) for (const id of it.steps) {
+        const s = stepById[id]; if (!s) continue;
+        const e = env(t, s.from, s.to, D);
+        if (e.k > k) { k = e.k; p = sm(e.d / SW); }
+      }
+      if (it.seqs) for (const [n, i] of it.seqs) k = Math.max(k, seqK(n, i, t));
+      if (it.hits) for (const [n, ph] of it.hits) {
+        const r = rides[n]; if (!r) continue;
+        let d = Math.abs(ridePhase(n, t) - ph); d = Math.min(d, 1 - d);
+        k = Math.max(k, sm(1 - d / (r.cfg.hitWidth || 0.1)) * rideWin(n, t));
+      }
+      if (it.appear !== undefined) k = Math.max(k, env(t, it.appear, D - 0.5, D).k);
+      if (it.floor) k = it.floor + (1 - it.floor) * k;
+      el.style.setProperty("--k", fx(k));
+      el.style.setProperty("--p", fx(p));
+    }
+    const cur = TL.steps.find((s) => env(t, s.from, s.to, D).k > 0.5);
+    window.__step = cur ? cur.id : 0;
+    return t;
+  };
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("chrome") === "0") document.body.classList.add("no-chrome");
+  const page = document.getElementById("page");
+  function fit() {
+    const ch = document.body.classList.contains("no-chrome") ? 0 : 64;
+    const s = Math.min(innerWidth / 1080, (innerHeight - ch) / 1440);
+    page.style.transform = "scale(" + s + ")";
+  }
+  addEventListener("resize", fit); fit();
+
+  const $ = (id) => document.getElementById(id);
+  const toggle = $("btn-toggle"), progress = $("progress"), label = $("step-label"), track = $("track");
+  TL.steps.forEach((s) => { const i = document.createElement("i"); i.style.left = (mod(s.from, D) / D * 100) + "%"; $("ticks").appendChild(i); });
+  let playing = true, base = performance.now(), pausedAt = 0;
+  const now = () => performance.now();
+  const curT = () => (playing ? mod((now() - base) / 1000, D) : pausedAt);
+  function render(t) {
+    t = window.seek(t);
+    progress.style.width = (t / D * 100).toFixed(2) + "%";
+    const s = stepById[window.__step];
+    label.textContent = s ? "讲解步 " + s.id + "/" + TL.steps.length + " · " + s.label : "";
+  }
+  function setPlaying(v) { if (v === playing) return; if (v) base = now() - pausedAt * 1000; else pausedAt = curT(); playing = v; toggle.textContent = v ? "暂停" : "播放"; }
+  function jump(t) { pausedAt = mod(t, D); base = now() - pausedAt * 1000; render(pausedAt); }
+  function jumpStep(dir) {
+    const t = curT(), starts = TL.steps.map((s) => mod(s.from + F + 0.05, D)).sort((a, b) => a - b);
+    let target = dir > 0 ? starts.find((x) => x > t + 0.01) : [...starts].reverse().find((x) => x < t - 0.5);
+    if (target === undefined) target = dir > 0 ? starts[0] : starts[starts.length - 1];
+    setPlaying(false); jump(target);
+  }
+  toggle.onclick = () => setPlaying(!playing);
+  $("btn-replay").onclick = () => { jump(0); setPlaying(true); base = now(); };
+  $("btn-prev").onclick = () => jumpStep(-1);
+  $("btn-next").onclick = () => jumpStep(1);
+  track.onclick = (e) => { const r = track.getBoundingClientRect(); setPlaying(false); jump(c01((e.clientX - r.left) / r.width) * D); };
+  let dragging = false;
+  const seekAt = (e) => { const r = track.getBoundingClientRect(); setPlaying(false); jump(c01((e.clientX - r.left) / r.width) * D); };
+  track.addEventListener("pointerdown", (e) => { dragging = true; if (track.setPointerCapture) track.setPointerCapture(e.pointerId); seekAt(e); });
+  track.addEventListener("pointermove", (e) => { if (dragging) seekAt(e); });
+  addEventListener("pointerup", () => { dragging = false; });
+  addEventListener("pointercancel", () => { dragging = false; });
+  addEventListener("keydown", (e) => {
+    if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
+    if (e.key === "ArrowRight") jumpStep(1);
+    if (e.key === "ArrowLeft") jumpStep(-1);
+  });
+
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (params.has("t") && Number.isFinite(parseFloat(params.get("t")))) { setPlaying(false); pausedAt = mod(parseFloat(params.get("t")), D); }
+  else if (reduce) { setPlaying(false); pausedAt = TL.poster || 0; }
+  render(curT());
+  (function loop() { if (playing) render(curT()); requestAnimationFrame(loop); })();
+})();
+</script>
+</body>
+</html>
