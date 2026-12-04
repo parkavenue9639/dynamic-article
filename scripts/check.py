@@ -27,6 +27,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 SKILL = HERE.parent
 STYLE_REFERENCES = {
     "preprint": SKILL / "assets" / "reference" / "frame-04.jpg",
+    "material": SKILL / "assets" / "reference" / "other-templates" / "material-loop.jpg",
     "reading-notes": SKILL / "assets" / "reference" / "other-templates" / "reading-notes.jpg",
     "playbook": SKILL / "assets" / "reference" / "other-templates" / "harness-notes.jpg",
     "system-sheet": SKILL / "assets" / "reference" / "other-templates" / "grokbot-obsidian.jpg",

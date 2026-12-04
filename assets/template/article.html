@@ -14,6 +14,7 @@
   所以 ?t=秒数 截图与连续播放的同一时刻完全一致。
 -->
 <style>
+  /*@fonts*/
   /* ========== ① STYLE ========== */
   :root {
     --ink: #171717;
@@ -30,7 +31,8 @@
     --paper: #ffffff;
     --stage: #1c1b19;
     --chrome-h: 64px;
-    --serif: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", serif;
+    /* 西文用 DA Serif（STIX Two Text 子集，Times 风格学术衬线，由 embed_fonts.py 内嵌），中文落到宋体 */
+    --serif: "DA Serif", "Times New Roman", "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
     --sans: "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     --mono: "Menlo", "SF Mono", "Consolas", "Noto Sans Mono CJK SC", monospace;
   }
@@ -98,7 +100,7 @@
   .subtitle { text-align: center; font-size: 14px; color: #2a2a2a; margin: 0 40px 3px; }
   .byline { text-align: center; font-size: 11px; color: var(--muted); margin-bottom: 10px; }
   .byline .code { font-family: var(--mono); font-size: 10.5px; color: var(--accent); }
-  em, i { font-style: italic; }
+  em, i { font-style: italic; font-synthesis-style: none; } /* 西文用真斜体，中文保持直立 */
 
   /* 正文字号 */
   .abstract p, .points li, .col p, .keywords {
@@ -230,7 +232,7 @@
 </head>
 <body>
 <div id="stage">
-<div id="page">
+<div id="page" data-mode="prose" data-style="preprint">
   <!-- ========== ② PAGE ========== -->
   <div class="margin-note"><span>arXiv:2610.14224v1</span><span>[cs.AI]</span><span>9 Oct 2026</span><span>预印本</span><span>github.com/google-research/harness2</span></div>
 
@@ -695,8 +697,10 @@ window.TIMELINE = {
   const ridePhase = (n, t) => mod((t - (rides[n].cfg.start || 0)) / rides[n].cfg.period, 1);
   const rideWin = (n, t) => { const w = rides[n].cfg.window; return w ? env(t, w[0], w[1], D).k : 1; };
 
+  const pageEl = document.getElementById("page");
   window.seek = function (t) {
     t = mod(t, D);
+    pageEl.style.setProperty("--u", fx(t / D));   // 循环进度 0..1：表盘进度弧等「整圈」量用它
     for (const it of items) {
       const el = it.el;
       if (it.ride) {
@@ -720,7 +724,11 @@ window.TIMELINE = {
         let d = Math.abs(ridePhase(n, t) - ph); d = Math.min(d, 1 - d);
         k = Math.max(k, sm(1 - d / (r.cfg.hitWidth || 0.1)) * rideWin(n, t));
       }
-      if (it.appear !== undefined) k = Math.max(k, env(t, it.appear, D - 0.5, D).k);
+      if (it.appear !== undefined) {
+        const e = env(t, it.appear, D - 0.5, D);
+        k = Math.max(k, e.k);
+        if (!it.steps) p = e.d >= 0 ? sm(e.d / SW) : 0;   // 累积元素：出现后 --p 从 0 走到 1（描线、展开）
+      }
       if (it.floor) k = it.floor + (1 - it.floor) * k;
       el.style.setProperty("--k", fx(k));
       el.style.setProperty("--p", fx(p));

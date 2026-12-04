@@ -2,11 +2,20 @@
 
 ## 1. 核心原则：开放风格 + 内容驱动布局
 
+**先定形态，再定风格**：按 `mode-routing.md` 判出 `prose` / `schematic` / `hybrid`。两套主风格各有完整规格和模板，直接照做就能出「神似」的效果：
+
+- `prose` → `preprint`：`style-preprint.md` + `assets/template/article.html`
+- `schematic` / `hybrid` → `material`：`style-material.md` + `assets/template/schematic.html`
+
+下面其余预设和自创风格是备选：内容明显不适合主风格时才用。
+
 这里的预设风格只是**快捷起点与学习样板，不是封闭列表**。你可以直接选用预设、将几种预设混搭微调，或根据内容语境自创风格（`data-style="custom"`），但无论采用哪种风格，都必须遵守以下**通用视觉纪律**：
 
 1. **纸面与镜头**：固定 `1080×1440`（3:4），固定镜头不推拉不翻页；底部保留带（默认 `64px`）放播放条，不遮挡纸面。
 2. **高数据墨水比**：信息密而有秩序；拒绝 PPT 式大留白、大号居中金句、卡片重阴影与炫彩渐变。
-3. **配色克制**：纸面底色 + 高对比墨色文字 + **至多 1 个主强调色**（或纯黑白灰阶）。正文高亮色与图元激活底色必须与主强调色同源。
+3. **配色克制**：
+   - `prose`：纸面底色 + 高对比墨色文字 + **至多 1 个主强调色**（或纯黑白灰阶）。正文高亮色与图元激活底色必须与主强调色同源。
+   - `schematic` / `hybrid`：**语义色**。每个实体一种颜色，每种颜色只代表一个实体，最多 4 种（规则见 `style-material.md`）。颜色是用来「认实体」的，不是装饰。
 4. **排版层级（高密度印刷级字号阶梯）**：标题 `34–48px`、小节 `14–18px`、正文 **`10.5–12.2px`**（行高 `1.42–1.52`，padding `18–32px`）、图注/脚注 `9–10.5px`。把正文放大到 `13.5–15px` 会直接砍掉近一半单页信息容量并退化为大字报/PPT。
 5. **动效统一**：激活态全部通过 CSS 变量（`--hl-bg`、`--hl-row-bg`、`--accent`、`--accent-soft`、`--accent-ink`）驱动，确保在任意风格下高亮与图元联动都清晰可辨。
 6. **复合多栏密度与视觉节奏（禁止全页单栏大横条堆叠）**：
@@ -18,11 +27,12 @@
 
 ## 2. 预设风格库（快捷参考，非强制）
 
-`assets/template/base.html` 已内置以下 5 套预设的 CSS 变量规则（通过 `#page[data-style="..."]` 切换），方便快速起步：
+`assets/template/base.html` 已内置以下预设的 CSS 变量规则（通过 `#page[data-style="..."]` 切换），方便快速起步：
 
 | 预设名 | 视觉气质 | 适用内容 | 字体与主强调色 | 参考样板 |
 |---|---|---|---|---|
-| `preprint` | 白底宋体 + 单强调蓝 + 顶部两段蓝线 + 左侧竖排出处 | 学术论文、算法/实验报告、正式技术预印本 | 宋体正文（~11.6px）+ 宋体超粗标题 + `#3e5688` | `assets/template/article.html`、`assets/reference/frame-04.jpg` |
+| `material`（**schematic 主风格**） | 谷歌系：Google Sans 字形、四色线、实体语义色、Material 浅色面板、一次只亮一个实体 | 系统架构、控制循环、Agent/工具链、产品能力图 | 内嵌 `DA Sans` / `DA Mono` + 蓝绿红黄语义色 | `assets/template/schematic.html`、`style-material.md` |
+| `preprint`（**prose 主风格**） | 白底宋体 + 单强调蓝 + 顶部两段蓝线 + 左侧竖排出处 | 学术论文、算法/实验报告、正式技术预印本 | 宋体正文（~11.6px）+ 宋体超粗标题 + `#3e5688` | `assets/template/article.html`、`assets/reference/frame-04.jpg` |
 | `reading-notes` | 白底纯黑高对比 + 反白黑块标题/标签 + 首字下沉 + 粗黑框结论 + 脚注 | 深度论文精读、观点长文、范式对比拆解 | 宋体正文 + 黑白灰阶 `#111111` | `assets/reference/other-templates/reading-notes.jpg` |
 | `playbook` | 清晰顶栏 + 粗边框分步图解网格 + 代码/Prompt 清单 | 工程方法卡、Agent Harness、Workflow 实践指南 | 黑体标题/图注 + 宋体或黑体正文 + `#1f2937` / `#3e5688` | `assets/reference/other-templates/harness-notes.jpg` |
 | `system-sheet` | 大号无衬线标题 + 通栏拓扑/流水线 + 暗色终端块 + 指标对比 | 系统架构、自动化流水线、工具链组合、多源调研 | 无衬线标题与正文 + `#2b5b84` / `#161b22`（终端） | `assets/reference/other-templates/grokbot-obsidian.jpg` |

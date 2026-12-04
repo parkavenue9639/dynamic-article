@@ -19,6 +19,14 @@ function __auditRun() {
     if (!TL || !Array.isArray(TL.steps)) E("缺少 window.TIMELINE.steps（讲解步）");
     const style = (page.dataset.style || "preprint").toLowerCase();
     out.info.style = style;
+    // 形态：prose（明文详解）/ schematic（纯框架）/ hybrid（框架主图 + 窄栏明文），见 references/mode-routing.md
+    let mode = (page.dataset.mode || "").toLowerCase();
+    if (!["prose", "schematic", "hybrid"].includes(mode)) {
+      W(`#page 没有声明 data-mode（prose / schematic / hybrid）：先按 references/mode-routing.md 判定形态，按 prose 检查`);
+      mode = "prose";
+    }
+    out.info.mode = mode;
+    const isProse = mode === "prose";
 
     // 去掉缩放，按页面坐标测量
     const prevT = page.style.transform;
@@ -123,6 +131,9 @@ function __auditRun() {
       });
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
         const a = boxes[i].b, b = boxes[j].b;
+        // 互斥显示（.swap）或累积覆盖（.accum）的文字组本来就叠在同一位置
+        const gi = boxes[i].t.closest(".swap, .accum"), gj = boxes[j].t.closest(".swap, .accum");
+        if ((gi || gj) && gi !== gj) continue;
         const ix = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
         const iy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
         if (ix > 1 && iy > 1) {
@@ -217,7 +228,8 @@ function __auditRun() {
 
       // 首帧可读：t=0 图里不能大面积透明 / 柱子为零高
       window.seek(0);
-      const figAnim = anim.filter((el) => !!el.closest("svg")).filter((el) => !el.dataset.ride && !el.classList.contains("hl-on"));
+      // .swap（每步一组、互斥显示）和 .accum（累积出现，底下有常驻槽位/轨道）在 t=0 本来就该是空的
+      const figAnim = anim.filter((el) => !!el.closest("svg")).filter((el) => !el.dataset.ride && !el.closest(".hl-on, .swap, .accum"));
       const faint = figAnim.filter((el) => parseFloat(getComputedStyle(el).opacity) < 0.35).length;
       if (figAnim.length && faint / figAnim.length > 0.4) W(`t=0 时 ${faint}/${figAnim.length} 个图元近乎透明：起始帧就应看得懂`);
       const zeroBars = [...page.querySelectorAll("svg rect")].filter((r) => r.getAttribute("height") === "0" || parseFloat(r.getAttribute("height")) < 0.5).length;
@@ -244,37 +256,106 @@ function __auditRun() {
       if (img && !/^data:/.test(img.getAttribute("src") || "")) E("作者图标不是内嵌 data URI");
     }
 
-    // 7. 字体与可读性：preprint 检查宋体，其他风格仅检查合理字号范围
-    const p = page.querySelector(".abstract p, .lead-center p, .lead-2col p, .col p, .band p") || page.querySelector("p:not(.subtitle):not(.byline):not(.caption)");
-    if (p) {
-      const fam = getComputedStyle(p).fontFamily;
-      out.info.body_font = fam.split(",")[0];
-      if (style === "preprint" && (!/serif|Song|宋|Ming|Serif/i.test(fam) || /^\s*"?(PingFang|Noto Sans|Source Han Sans|Microsoft YaHei|Hiragino Sans)/i.test(fam))) {
-        W(`preprint 风格正文字体是「${fam.split(",")[0]}」：预印本风格应使用宋体（衬线）`);
+    // 7. 字体与可读性
+    const embedded = new Set([...css.matchAll(/@font-face\{font-family:"([^"]+)";src:url\(data:/g)].map(m => m[1]));
+    out.info.fonts_embedded = [...embedded];
+    const needFonts = { material: ["DA Sans", "DA Mono"], preprint: ["DA Serif"] }[style] || [];
+    const missing = needFonts.filter(f => !embedded.has(f));
+    if (missing.length) W(`${style} 风格还没内嵌 ${missing.join(" / ")}：运行 scripts/embed_fonts.py <文章>，否则会退回系统字体，字形和参考样板对不上`);
+    if (style === "material" && embedded.has("DA Sans") && !embedded.has("DA Sans SC") && /[\u4e00-\u9fff]/.test(page.innerText))
+      W("material 风格的中文没有内嵌 DA Sans SC（按页切的 Noto Sans SC）：中文会退回系统字体；embed_fonts.py 需要 fontTools 或 uv，跑不了就在交付说明里写明");
+    if (style === "material") {
+      const h1 = page.querySelector("h1");
+      if (h1 && /[\u4e00-\u9fff]/.test(h1.textContent)) W("material 大标题含中文：大标题用西文（系统名/论文名/英文原名），中文主旨放副标题行首 .sub .zh（见 style-material.md「标题区的中西文分工」）；源里确无英文名时在交付说明写明");
+      const sub = page.querySelector(".sub");
+      if (sub && /[A-Za-z]{3}/.test(sub.textContent) && getComputedStyle(sub).fontStyle !== "italic") W("material 副标题的西文不是斜体：不要用 font-style: normal 回避，中文已由 .zh + font-synthesis: none 保持直立");
+    }
+    const cjkMark = css.match(/\/\*@cjk-chars:([\s\S]*?)\*\//);
+    if (embedded.has("DA Sans SC") && cjkMark) {
+      const have = new Set(cjkMark[1]);
+      const lost = [...new Set([...page.textContent].filter(c => c.codePointAt(0) >= 0x2E80 && !have.has(c)))];
+      if (lost.length) W(`${lost.length} 个汉字不在内嵌的 DA Sans SC 子集里（如「${lost.slice(0, 8).join("")}」）：改过文字后要重跑 embed_fonts.py，否则这些字会退回系统字体`);
+    }
+    if (isProse || mode === "hybrid") {
+      const p = page.querySelector(".abstract p, .lead-center p, .lead-2col p, .col p, .band p, .prose p") || page.querySelector("p:not(.subtitle):not(.byline):not(.caption):not(.sub):not(.tagline):not(.stepline):not(.sources)");
+      if (p) {
+        const fam = getComputedStyle(p).fontFamily;
+        out.info.body_font = fam.split(",")[0];
+        if (style === "preprint" && (!/serif|Song|宋|Ming|Serif/i.test(fam) || /^\s*"?(PingFang|Noto Sans|Source Han Sans|Microsoft YaHei|Hiragino Sans)/i.test(fam))) {
+          W(`preprint 风格正文字体是「${fam.split(",")[0]}」：预印本风格应使用宋体（衬线）`);
+        }
+        const fs = parseFloat(getComputedStyle(p).fontSize);
+        out.info.body_px = fs;
+        const minFs = style === "preprint" ? 10.5 : 9.8, maxFs = 12.6;
+        if (fs < minFs || fs > maxFs) W(`正文字号 ${fs}px 超出推荐范围（${minFs}–${maxFs}px）：偏大会压缩单页信息承载量，建议收紧至 10.5–12.2px 并通过复合分栏提升密度`);
       }
-      const fs = parseFloat(getComputedStyle(p).fontSize);
-      out.info.body_px = fs;
-      const minFs = style === "preprint" ? 10.5 : 9.8, maxFs = 12.6;
-      if (fs < minFs || fs > maxFs) W(`正文字号 ${fs}px 超出推荐范围（${minFs}–${maxFs}px）：偏大会压缩单页信息承载量，建议收紧至 10.5–12.2px 并通过复合分栏提升密度`);
+    }
+    if (!isProse) {
+      // 框架形态：最小可读字号（SVG 文字按实际缩放换算）+ 不允许长段落
+      let minPx = 99, minAt = "";
+      const leafText = [...page.querySelectorAll("p, li, span, div, small, code, h4, b, td, th")].filter((el) => {
+        if (el.closest(".mark, .margin-note, svg")) return false;
+        const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        return own && el.offsetHeight > 0;
+      });
+      leafText.forEach((el) => { const fs = parseFloat(getComputedStyle(el).fontSize); if (fs < minPx) { minPx = fs; minAt = label(el); } });
+      page.querySelectorAll("svg text").forEach((el) => {
+        if (el.closest(".mark")) return;
+        const svg = el.ownerSVGElement, vb = svg && svg.viewBox && svg.viewBox.baseVal;
+        const scale = vb && vb.width ? svg.getBoundingClientRect().width / vb.width / (parseFloat((page.style.transform.match(/scale\(([\d.]+)/) || [0, 1])[1]) || 1) : 1;
+        const fs = parseFloat(getComputedStyle(el).fontSize) * scale;
+        if (el.getComputedTextLength && el.getComputedTextLength() > 0 && fs < minPx) { minPx = fs; minAt = label(el); }
+      });
+      out.info.min_text_px = +minPx.toFixed(1);
+      if (minPx < 8.8) W(`最小文字只有 ${minPx.toFixed(1)}px（${minAt}）：框架形态的标签至少 9px，缩略图和手机上才看得清`);
+      const longs = [...page.querySelectorAll("p, li, .rule-row, .row, .a-foot")].filter((el) => !el.closest(".prose, .col, .mark, .sources, footer") && el.offsetHeight > 0)
+        .map((el) => [el, (el.innerText || "").replace(/\s/g, "").length]).filter(([, n]) => n > 60);
+      longs.slice(0, 3).forEach(([el, n]) => W(`框架形态里出现 ${n} 字的长段落 ${label(el)}：拆成标签/要点，或把这段移到 hybrid 的明文栏`));
     }
 
-    // 8. 信息密度：结合实质信息单元数、文字量与视觉区块面积占比综合评估
+    // 语义色：每个实体（data-actor）只用一种颜色，每种颜色只代表一个实体
+    const actors = [...page.querySelectorAll("[data-actor]")];
+    if (actors.length) {
+      const a2h = {}, h2a = {};
+      actors.forEach((el) => {
+        const a = el.dataset.actor, h = getComputedStyle(el).getPropertyValue("--h").trim().toLowerCase();
+        if (!h) return;
+        (a2h[a] = a2h[a] || new Set()).add(h);
+        (h2a[h] = h2a[h] || new Set()).add(a);
+      });
+      out.info.actor_hues = Object.fromEntries(Object.entries(a2h).map(([a, s]) => [a, [...s].join(" ")]));
+      Object.entries(a2h).forEach(([a, s]) => { if (s.size > 1) W(`实体「${a}」用了 ${s.size} 种颜色（${[...s].join("、")}）：一个实体只用一种语义色`); });
+      Object.entries(h2a).forEach(([h, s]) => { if (s.size > 1) W(`颜色 ${h} 同时代表 ${[...s].join("、")}：一种语义色只能对应一个实体`); });
+      if (Object.keys(h2a).length > 4) W(`语义色有 ${Object.keys(h2a).length} 种：最多 4 种，多了就不再是「看颜色认实体」`);
+    } else if (mode === "schematic") {
+      W("框架形态没有 data-actor：给每个实体的卡片、节点加 data-actor，颜色才有语义、审计才能检查");
+    }
+
+    // 8. 信息密度：按形态评估
     const chars = (page.innerText || "").replace(/\s/g, "").length;
     out.info.chars = chars;
     out.info.svg_count = svgs.length;
-    const infoBlocks = page.querySelectorAll("h2, h3, table, .code-block, .term-block, .algo, .callout, .metric-card").length
+    const infoBlocks = page.querySelectorAll("h2, h3, table, .code-block, .term-block, .algo, .callout, .metric-card, .panel").length
       + [...svgs].filter((s) => !s.closest(".mark")).length;
     out.info.info_blocks = infoBlocks;
     const contentArea = (1080 - pad.l - pad.r) * (1440 - pad.t - pad.b);
+    const visualSel = "svg, .code-block, .term-block, .algo, table.cmp, .metric-card, [data-visual], .panel";
     let visualArea = 0;
-    page.querySelectorAll("svg, .code-block, .term-block, .algo, table.cmp, .metric-card").forEach((el) => {
-      if (el.closest(".mark")) return;
+    page.querySelectorAll(visualSel).forEach((el) => {
+      if (el.closest(".mark, footer, h1")) return;
+      if (el.parentElement && el.parentElement.closest(visualSel)) return;   // 只算最外层，避免嵌套重复
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) visualArea += r.width * r.height;
     });
     const visualRatio = +(visualArea / Math.max(1, contentArea)).toFixed(2);
     out.info.visual_area_ratio = visualRatio;
-    if (style === "preprint") {
+    if (mode === "schematic") {
+      if (visualRatio < 0.5) W(`框架形态的视觉区只占 ${visualRatio}：主图、实体卡和面板应占版面一半以上`);
+      if (chars > 2600) W(`框架形态里有 ${chars} 字：文字太多时改判 hybrid 或 prose`);
+    } else if (mode === "hybrid") {
+      if (visualRatio < 0.35) W(`hybrid 的视觉区只占 ${visualRatio}：顶部框架主图应足够大`);
+      if (chars < 900) W(`hybrid 只有 ${chars} 字：明文栏太薄时直接用 schematic`);
+    } else if (style === "preprint") {
       if (chars < 1500 && visualRatio < 0.45) W(`页面只有 ${chars} 字且视觉区占比较低（${visualRatio}）：预印本风格应保持高信息密度`);
     } else if ((chars < 1500 && visualRatio < 0.42) || (chars < 1000 && visualRatio < 0.50)) {
       W(`单页信息承载偏薄（${chars} 字，${infoBlocks} 个单元，视觉占比 ${visualRatio}）：建议补充深层机制、真实数据/边界权衡或采用复合双栏布局`);

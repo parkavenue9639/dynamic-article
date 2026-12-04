@@ -7,15 +7,17 @@
 <!--
   动态文章通用底座（base.html）
   使用方式：
-  1. 在 #page 上设置 data-style="preprint | reading-notes | playbook | system-sheet | blueprint | custom"
+  1. 在 #page 上设置 data-style="preprint | material | reading-notes | playbook | system-sheet | blueprint | custom"
      预设只是快捷起点，可直接覆写 :root / #page[data-style] 中的 CSS 变量来微调或自创风格。
   2. 按内容提炼卡从下面的通用区段（Band）和组件中自由组合，不硬凑不需要的栏位。
   3. 编写 TIMELINE（steps / seqs / rides），保持 ENGINE 段原样不动。
 -->
 <style>
+  /*@fonts*/
   /* ========== ① STYLE：语义变量 + 预设风格 + 通用区段 + 动效外观 ========== */
   :root {
-    --serif: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", serif;
+    /* 西文 DA Serif（STIX Two 子集）、中文宋体；DA 字体由 scripts/embed_fonts.py 内嵌 */
+    --serif: "DA Serif", "Times New Roman", "Songti SC", "STSong", "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", serif;
     --sans: "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     --mono: "Menlo", "SF Mono", "Consolas", "Noto Sans Mono CJK SC", monospace;
 
@@ -78,6 +80,20 @@
     --hl-bg: #e2e8f0; --hl-row-bg: #f1f5f9; --fig: #334155;
     --font-title: var(--sans); --font-body: var(--sans);
     --body-size: 10.8px;
+  }
+
+  /* 预设 6：谷歌系（material）——明文页用它时是「单强调色」版本；
+     框架页请直接从 schematic.html 起步（语义色、实体卡、循环图都在那里）。
+     用这个预设时运行 scripts/embed_fonts.py 内嵌 DA Sans / DA Mono / DA Sans SC（按页切的中文子集）。 */
+  #page[data-style="material"] {
+    --paper: #ffffff; --ink: #202124; --body: #3c4043; --muted: #5f6368; --faint: #80868b; --line: #dadce0;
+    --accent: #1a73e8; --accent-ink: #174ea6; --accent-soft: #d2e3fc; --accent-wash: #e8f0fe;
+    --hl-bg: #d2e3fc; --hl-row-bg: #e8f0fe; --fig: #3c4043;
+    --font-title: "DA Sans", "DA Sans SC", "Google Sans Flex", "Google Sans", Roboto, "Noto Sans SC", "PingFang SC", sans-serif;
+    --font-body: "DA Sans", "DA Sans SC", "Google Sans Flex", "Google Sans", Roboto, "Noto Sans SC", "PingFang SC", sans-serif;
+    --mono: "DA Mono", "Google Sans Code", "Roboto Mono", Menlo, "DA Sans SC", "Noto Sans SC", monospace;
+    font-optical-sizing: auto; font-synthesis-style: none;
+    --body-size: 11px;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -301,7 +317,7 @@
 </head>
 <body>
 <div id="stage">
-<div id="page" data-style="preprint">
+<div id="page" data-mode="prose" data-style="preprint">
   <!-- ========== ② PAGE（替换以下内容区，按需组合 Band） ========== -->
   <header class="top">
     <div class="brand">
@@ -459,8 +475,10 @@ window.TIMELINE = {
   const ridePhase = (n, t) => mod((t - (rides[n].cfg.start || 0)) / rides[n].cfg.period, 1);
   const rideWin = (n, t) => { const w = rides[n].cfg.window; return w ? env(t, w[0], w[1], D).k : 1; };
 
+  const pageEl = document.getElementById("page");
   window.seek = function (t) {
     t = mod(t, D);
+    pageEl.style.setProperty("--u", fx(t / D));   // 循环进度 0..1：表盘进度弧等「整圈」量用它
     for (const it of items) {
       const el = it.el;
       if (it.ride) {
@@ -484,7 +502,11 @@ window.TIMELINE = {
         let d = Math.abs(ridePhase(n, t) - ph); d = Math.min(d, 1 - d);
         k = Math.max(k, sm(1 - d / (r.cfg.hitWidth || 0.1)) * rideWin(n, t));
       }
-      if (it.appear !== undefined) k = Math.max(k, env(t, it.appear, D - 0.5, D).k);
+      if (it.appear !== undefined) {
+        const e = env(t, it.appear, D - 0.5, D);
+        k = Math.max(k, e.k);
+        if (!it.steps) p = e.d >= 0 ? sm(e.d / SW) : 0;   // 累积元素：出现后 --p 从 0 走到 1（描线、展开）
+      }
       if (it.floor) k = it.floor + (1 - it.floor) * k;
       el.style.setProperty("--k", fx(k));
       el.style.setProperty("--p", fx(p));

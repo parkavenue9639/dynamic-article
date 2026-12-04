@@ -42,6 +42,14 @@ ffmpeg -v error -ss 10 -i assets/reference/original-loop.mp4 -frames:v 1 /tmp/re
 | `assets/reference/other-templates/harness-notes.jpg` | `playbook` | 「Harness 笔记」顶栏 + 2×3 六宫格分步图解 + 左循环图右 20 行代码/提示词清单，适合工程方法卡 |
 | `assets/reference/other-templates/grokbot-obsidian.jpg` | `system-sheet` | 大号无衬线标题 + 通栏知识图谱/流水线 + 暗色日志块 + 时间表与成本大字，适合系统说明与工具链页 |
 
+## material 风格的对照帧
+
+| 文件 | 内容 |
+|---|---|
+| `assets/reference/other-templates/material-loop.jpg` | 谷歌系框架图（t≈12s 帧）：四色线、Google Sans 标题、三张模型卡一次只亮一张、循环轨道 + 中心表盘、底部 OUTPUT / TOOLS / RULES 三联面板。`check.py` 对 `data-style="material"` 自动拼入 |
+
+来源：@noisyb0y1 在 X 上发布的一段 25s 循环视频（经 https://x.com/heli8866/status/2128370554411585905 转发），画面自注为「community concept」。只取视觉语言：**内容是概念设定，不能当事实引用**；画面里的 Google logo 和 Gemini 四角星不要搬进新页面。同样不随开源仓库分发。
+
 ## 反例
 
 `assets/reference/not-this-template.jpg` 是静态翻译、接近原文首页的样子，不是这套「动态文章」的版式，不要模仿。
